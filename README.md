@@ -57,8 +57,8 @@ Wymaga Pythona 3.11–3.13 na PATH oraz internetu (jednorazowo, na pobranie bibl
 ## Użycie
 
 1. Uruchom program. Od razu wczytuje pliki z folderu `INPUT/` (napis „N plik(ów) z: INPUT”).
-2. Inne pliki wskażesz przyciskiem **Wybierz pliki…** (kilka naraz z Ctrl) albo **Wybierz folder INPUT…**.
-3. **Folder OUTPUT** to miejsce zapisu plików Worda. Zmienisz go przyciskiem **Zmień…**.
+2. Inne pliki wskażesz przyciskiem **Pliki...** (kilka naraz z Ctrl) albo **Folder...**.
+3. **Folder wyników** to miejsce zapisu plików Worda. Zmienisz go przyciskiem **Wybierz...**.
 4. Opcjonalnie, w ramce **Opcje**:
    - **Język OCR** — polski + angielski (domyślnie), tylko polski, z niemieckim albo z ukraińskim. Dotyczy skanów i zdjęć; język dobierz do pisma, bo np. bez niemieckiego „ß” i „ö” wychodzą jako krzaki.
    - **Rozdzielczość OCR** — 300 DPI (domyślnie) albo 400 DPI przy drobnym druku (przypisy, regulaminy). 400 DPI pomaga tylko wtedy, gdy skan ma co najmniej taką rozdzielczość, a OCR trwa wtedy dłużej. Na zwykłych pismach 300 DPI w zupełności wystarcza.
