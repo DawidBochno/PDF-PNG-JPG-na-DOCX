@@ -365,29 +365,44 @@ def convert_merged(files: list[Path], out_dir: Path, pages: str = "", **kw) -> P
 
 class App(tk.Tk):
     def __init__(self):
+        try:  # ostry tekst na ekranach ze skalowaniem 125/150%
+            import ctypes
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except (AttributeError, OSError):
+            pass
         super().__init__()
         self.title("PDF/PNG/JPG -> DOCX")
-        self.geometry("720x720")
+        skala = self.winfo_fpixels("1i") / 96
+        px = lambda n: int(n * skala)
+        ekran = lambda w, h: (min(px(w), self.winfo_screenwidth() - 40),
+                              min(px(h), self.winfo_screenheight() - 80))
+        self.geometry("%dx%d" % ekran(720, 760))
+        self.minsize(*ekran(640, 620))
+        m, gap = px(12), px(4)  # margines okna, odstep
         self.files: list[Path] = []
         self.log_q: queue.Queue[str] = queue.Queue()
 
         IN_DIR.mkdir(exist_ok=True)
         self.out_var = tk.StringVar(value=str(OUT_DIR))
 
-        top = ttk.Frame(self, padding=10)
-        top.pack(fill="x")
-
-        ttk.Button(top, text="Wybierz pliki...", command=self.pick_files).grid(row=0, column=0, sticky="w")
-        ttk.Button(top, text="Wybierz folder INPUT...", command=self.pick_folder).grid(row=0, column=1, padx=6)
-        self.src_lbl = ttk.Label(top, text="nic nie wybrano", foreground="gray")
-        self.src_lbl.grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 12))
-
-        ttk.Label(top, text="Folder OUTPUT:").grid(row=2, column=0, sticky="w")
-        ttk.Entry(top, textvariable=self.out_var, width=62).grid(row=3, column=0, columnspan=2, sticky="we")
-        ttk.Button(top, text="Zmien...", command=self.pick_out).grid(row=3, column=2, padx=6)
+        # --- wejscie: etykieta | pole (rozciaga sie) | przyciski
+        top = ttk.Frame(self)
+        top.pack(fill="x", padx=m, pady=(m, 0))
+        top.columnconfigure(1, weight=1)
+        ttk.Label(top, text="Pliki źródłowe:").grid(row=0, column=0, sticky="w", padx=(0, 2 * gap), pady=gap)
+        self.src_lbl = ttk.Label(top, text="nic nie wybrano", foreground="#595959")
+        self.src_lbl.grid(row=0, column=1, sticky="w", pady=gap)
+        ttk.Button(top, text="Pliki...", command=self.pick_files).grid(
+            row=0, column=2, sticky="ew", padx=(2 * gap, 0), pady=gap)
+        ttk.Button(top, text="Folder...", command=self.pick_folder).grid(
+            row=0, column=3, sticky="ew", padx=(2 * gap, 0), pady=gap)
+        ttk.Label(top, text="Folder wyników:").grid(row=1, column=0, sticky="w", padx=(0, 2 * gap), pady=gap)
+        ttk.Entry(top, textvariable=self.out_var).grid(row=1, column=1, sticky="ew", pady=gap)
+        ttk.Button(top, text="Wybierz...", command=self.pick_out).grid(
+            row=1, column=2, sticky="ew", padx=(2 * gap, 0), pady=gap)
 
         opt = ttk.LabelFrame(self, text="Opcje", padding=8)
-        opt.pack(fill="x", padx=10)
+        opt.pack(fill="x", padx=m, pady=(2 * gap, 0))
         self.lang_var = tk.StringVar(value=next(iter(LANGS)))
         self.pages_var = tk.StringVar()
         self.blank_var = tk.BooleanVar(value=True)
@@ -396,8 +411,8 @@ class App(tk.Tk):
         self.naming_var = tk.StringVar(value=next(iter(NAMING)))
         self.overwrite_var = tk.StringVar(value=next(iter(OVERWRITE)))
         for row, (label, var, values) in enumerate((
-                ("Jezyk OCR:", self.lang_var, LANGS),
-                ("Rozdzielczosc OCR:", self.dpi_var, DPIS),
+                ("Język OCR:", self.lang_var, LANGS),
+                ("Rozdzielczość OCR:", self.dpi_var, DPIS),
                 ("Nazwa pliku:", self.naming_var, NAMING),
                 ("Gdy plik istnieje:", self.overwrite_var, OVERWRITE))):
             ttk.Label(opt, text=label).grid(row=row, column=0, sticky="w", pady=(0, 6))
@@ -405,23 +420,37 @@ class App(tk.Tk):
                          width=32).grid(row=row, column=1, sticky="w", padx=6, pady=(0, 6))
         ttk.Label(opt, text="Strony:").grid(row=4, column=0, sticky="w")
         ttk.Entry(opt, textvariable=self.pages_var, width=20).grid(row=4, column=1, sticky="w", padx=6)
-        ttk.Label(opt, text="np. 1-3, 5   (puste = wszystkie)", foreground="gray").grid(
+        ttk.Label(opt, text="np. 1-3, 5   (puste = wszystkie)", foreground="#595959").grid(
             row=4, column=2, sticky="w")
-        ttk.Checkbutton(opt, text="Pomijaj puste strony (np. tyl skanu dwustronnego)",
+        ttk.Checkbutton(opt, text="Pomijaj puste strony (np. tył skanu dwustronnego)",
                         variable=self.blank_var).grid(row=5, column=0, columnspan=3, sticky="w",
                                                       pady=(6, 0))
-        ttk.Checkbutton(opt, text="Jeden plik zbiorczy (pismo + zalaczniki w jednym DOCX)",
+        ttk.Checkbutton(opt, text="Jeden plik zbiorczy (pismo + załączniki w jednym DOCX)",
                         variable=self.merge_var).grid(row=6, column=0, columnspan=3, sticky="w",
                                                       pady=(6, 0))
-        ttk.Button(opt, text="Slownik poprawek OCR...", command=self.edit_fixes).grid(
+        ttk.Button(opt, text="Słownik poprawek OCR...", command=self.edit_fixes).grid(
             row=7, column=0, columnspan=2, sticky="w", pady=(6, 0))
 
-        self.btn = ttk.Button(self, text="Konwertuj", command=self.start)
-        self.btn.pack(pady=10)
+        # --- pasek akcji: glowny przycisk zawsze pierwszy z lewej
+        akcje = ttk.Frame(self)
+        akcje.pack(fill="x", padx=m, pady=(m, 2 * gap))
+        self.btn = ttk.Button(akcje, text="Konwertuj", default="active", width=18, command=self.start)
+        self.btn.pack(side="left", ipady=gap)
+        ttk.Button(akcje, text="Otwórz folder wyników", command=self.open_out).pack(
+            side="left", padx=(2 * gap, 0), ipady=gap)
         self.bar = ttk.Progressbar(self, mode="determinate")
-        self.bar.pack(fill="x", padx=10)
-        self.log = tk.Text(self, height=14, wrap="none")
-        self.log.pack(fill="both", expand=True, padx=10, pady=10)
+        self.bar.pack(fill="x", padx=m, pady=(0, 2 * gap))
+        self.log = tk.Text(self, height=10, wrap="none", font=("Consolas", 9))
+        self.log.pack(fill="both", expand=True, padx=m, pady=(0, m))
+
+        def enter(ev):
+            if ev.widget.winfo_class() == "TButton":
+                ev.widget.invoke()
+            elif ev.widget.winfo_class() != "Text":
+                self.btn.invoke()
+
+        self.bind("<Return>", enter)
+        self.btn.focus_set()
 
         # domyslnie bierz to, co lezy w INPUT
         self.load(self._scan(IN_DIR), str(IN_DIR))
@@ -436,8 +465,8 @@ class App(tk.Tk):
         self.files = list(files)
         n = len(self.files)
         self.src_lbl.config(
-            text=f"{n} plik(ow) z: {where}" if n else f"brak plikow PDF/PNG/JPG w: {where}",
-            foreground="black" if n else "gray",
+            text=f"{n} plik(ów) z: {where}" if n else f"brak plików PDF/PNG/JPG w: {where}",
+            foreground="black" if n else "#595959",
         )
 
     def pick_files(self):
@@ -460,6 +489,13 @@ class App(tk.Tk):
             os.startfile(FIXES_FILE)
         except OSError as e:
             messagebox.showwarning("PDF -> DOCX", f"Nie mozna otworzyc {FIXES_FILE}:\n{e}")
+
+    def open_out(self):
+        try:
+            os.makedirs(self.out_var.get(), exist_ok=True)
+            os.startfile(self.out_var.get())
+        except OSError as e:
+            messagebox.showwarning("PDF -> DOCX", f"Nie mozna otworzyc folderu:\n{e}")
 
     def pick_out(self):
         d = filedialog.askdirectory(title="Folder wyjsciowy")
